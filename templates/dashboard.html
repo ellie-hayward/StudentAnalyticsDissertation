@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-900">My Learning Journey</h1>
+        <p class="mt-1 text-gray-600">Module: {{ module_name }} ({{ presentation }})</p>
+    </div>
+    <div>
+        {% if user_stats %}
+        <div class="bg-white rounded-lg shadow px-5 py-3 text-right">
+            <p class="text-sm text-gray-500">Current Persona</p>
+            <p class="text-lg font-semibold text-gray-900">{{ user_stats.persona }}</p>
+        </div>
+        {% else %}
+        <div class="bg-gray-100 rounded-lg px-5 py-3 text-right">
+            <p class="text-sm text-gray-500">Current Persona</p>
+            <p class="text-sm text-gray-400">No data yet</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if not user_stats %}
+<!-- Empty state -->
+<div class="mt-8 bg-white rounded-lg shadow p-12 text-center">
+    <i data-lucide="book-open" class="w-12 h-12 text-gray-300 mx-auto"></i>
+    <h2 class="mt-4 text-lg font-semibold text-gray-900">No interactions yet</h2>
+    <p class="mt-2 text-sm text-gray-500">Visit the Revision Hub and start studying to see your learning analytics here.</p>
+    <a href="/revise" class="mt-4 inline-block bg-indigo-600 text-white text-sm font-medium py-2 px-6 rounded-md hover:bg-indigo-700">Go to Revision Hub</a>
+</div>
+
+{% else %}
+<!-- User's dashboard -->
+<div class="mt-8 grid grid-cols-3 gap-6">
+    <div class="col-span-2 flex flex-col gap-6">
+        <!-- Weekly interactions chart: user vs cluster average -->
+        <div class="bg-white rounded-lg shadow p-4">
+            <div id="weekly-chart"></div>
+        </div>
+
+        <!-- Content type breakdown -->
+        <div class="bg-white rounded-lg shadow p-4">
+            <div id="content-chart"></div>
+        </div>
+
+        <!-- Insight alert -->
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+            <strong>Insight:</strong> Your engagement is currently {{ user_stats.peer_diff_pct|abs }}% {{ user_stats.peer_diff_direction }} than the average {{ user_stats.persona }} in the OULAD dataset.
+        </div>
+    </div>
+
+    <div class="col-span-1 flex flex-col gap-6">
+        <!-- Benchmark card -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">Your Stats vs {{ user_stats.persona }} Average</p>
+            <div class="mt-4 space-y-3">
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Total Clicks</span>
+                    <span class="font-semibold text-gray-900">{{ user_stats.total_clicks }} <span class="text-gray-400 font-normal">/ {{ user_stats.cluster_avg.total_clicks }}</span></span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Active Weeks</span>
+                    <span class="font-semibold text-gray-900">{{ user_stats.active_weeks }} <span class="text-gray-400 font-normal">/ {{ user_stats.cluster_avg.active_weeks }}</span></span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Avg Weekly Clicks</span>
+                    <span class="font-semibold text-gray-900">{{ user_stats.mean_weekly_clicks }} <span class="text-gray-400 font-normal">/ {{ user_stats.cluster_avg.mean_weekly_clicks }}</span></span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Avg Quiz Score</span>
+                    <span class="font-semibold text-gray-900">{{ user_stats.avg_score }}%<span class="text-gray-400 font-normal"> / {{ user_stats.cluster_avg.avg_score }}%</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Streak -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">Study Streak</p>
+            <p class="text-3xl font-bold text-gray-900 mt-1">{{ user_stats.streak }} Day{{ 's' if user_stats.streak != 1 }}</p>
+            <p class="mt-3 text-sm text-gray-600">Keep it up to earn the "Steady Hand" badge!</p>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500 mb-3">Your Milestone Badges</p>
+            <div class="flex flex-col gap-3">
+                {% if badges %}
+                    {% for badge in badges %}
+                        <div class="flex items-center p-3 bg-gray-50 rounded-md border border-gray-100">
+                            <div class="flex-shrink-0 w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center mr-3">
+                                <i data-lucide="{{ badge.icon }}" class="w-4 h-4 text-indigo-600"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-sm text-gray-900">{{ badge.name }}</h4>
+                                <p class="text-xs text-gray-500 mt-0.5">{{ badge.desc }}</p>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4 border border-dashed border-gray-200 rounded-md">
+                        <i data-lucide="award" class="w-6 h-6 text-gray-300 mx-auto mb-1"></i>
+                        <p class="text-xs text-gray-400 italic">No badges earned yet. Keep studying to unlock rewards!</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Proactive nudge -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">Proactive Nudge</p>
+            <p class="text-lg font-semibold text-gray-900 mt-1">Upcoming: {{ next_tma.name }}</p>
+
+            <!-- Define the color logic based on days remaining -->
+            {% set deadline_color = 'text-green-600' %}
+            {% if days_until_tma <= 7 %}
+                {% set deadline_color = 'text-red-600 font-bold' %}
+            {% elif days_until_tma <= 21 %}
+                {% set deadline_color = 'text-orange-500 font-bold' %}
+            {% endif %}
+
+            <p class="mt-3 text-sm text-gray-600">
+                <span class="{{ deadline_color }}">{{ days_until_tma }} days until deadline.</span>
+                {{ persona_descriptions[user_stats.persona].tips[0] }}
+            </p>
+            <a href="/revise" class="mt-4 w-full inline-block text-center bg-indigo-600 text-white text-sm font-medium py-2 px-4 rounded-md hover:bg-indigo-700">Start Revising</a>
+        </div>
+
+        <!-- Persona description -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">About Your Persona</p>
+            <p class="text-lg font-semibold text-gray-900 mt-1">{{ user_stats.persona }}</p>
+            <p class="mt-2 text-sm text-gray-600">{{ persona_descriptions[user_stats.persona].description }}</p>
+            <ul class="mt-3 space-y-2">
+                {% for tip in persona_descriptions[user_stats.persona].tips %}
+                <li class="text-sm text-gray-600 flex gap-2">
+                    <span class="text-indigo-600 font-bold">&bull;</span>
+                    {{ tip }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- OULAD Student Comparison (secondary) -->
+<div class="mt-10 border-t border-gray-200 pt-8">
+    <div class="flex items-center gap-4 mb-6">
+        <h2 class="text-xl font-bold text-gray-900">Compare with an OULAD Student</h2>
+        <select id="oulad-select"
+                onchange="if(this.value) window.location='/?student_id=' + this.value"
+                class="border border-gray-300 rounded-md px-3 py-1.5 text-sm text-gray-700 bg-white">
+            <option value="">Select a student...</option>
+            {% for sid in student_ids %}
+            <option value="{{ sid }}" {% if student_id == sid %}selected{% endif %}>Student {{ sid }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    {% if oulad_student %}
+    <div class="grid grid-cols-3 gap-6">
+        <div class="col-span-2 bg-white rounded-lg shadow p-4">
+            <div id="oulad-chart"></div>
+        </div>
+        <div class="col-span-1 bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">OULAD Student {{ student_id }}</p>
+            <p class="text-lg font-semibold text-gray-900 mt-1">{{ oulad_student.persona }}</p>
+            <div class="mt-4 space-y-2 text-sm">
+                <div class="flex justify-between"><span class="text-gray-600">Total Clicks</span><span class="font-semibold">{{ oulad_student.total_clicks }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-600">Avg Score</span><span class="font-semibold">{{ oulad_student.avg_score }}%</span></div>
+                <div class="flex justify-between"><span class="text-gray-600">Result</span><span class="font-semibold">{{ oulad_student.final_result }}</span></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
+<script>
+    // Weekly chart: user vs cluster average
+    const userWeeks = {{ user_stats.weeks | tojson }};
+    const userClicks = {{ user_stats.clicks | tojson }};
+    const clusterWeeks = {{ user_stats.cluster_weekly_profile.weeks | tojson }};
+    const clusterClicks = {{ user_stats.cluster_weekly_profile.clicks | tojson }};
+
+    Plotly.newPlot('weekly-chart', [
+        {x: userWeeks, y: userClicks, type: 'bar', name: 'Your Clicks', marker: {color: '#4F46E5'}},
+        {x: clusterWeeks, y: clusterClicks, type: 'scatter', mode: 'lines+markers', name: '{{ user_stats.persona }} Avg', line: {color: '#F59E0B', width: 2}},
+    ], {
+        title: 'Your Weekly Interactions vs Persona Average',
+        xaxis: {title: 'Week'},
+        yaxis: {title: 'Interactions'},
+        legend: {x: 0, y: 1.15, orientation: 'h'},
+    }, {responsive: true});
+
+    // Content type chart
+    const contentTypes = {{ user_stats.content_types | tojson }};
+    const ctLabels = Object.keys(contentTypes);
+    const ctValues = Object.values(contentTypes);
+    const ctColors = ctLabels.map(t => ({
+        oucontent: '#ff5883',      // Tailwind green-600
+        repeatactivity: '#ff91ad', // Tailwind lime-600
+        glossary: '#fec9d7',       // Tailwind teal-600
+        htmlactivity: '#b9eee1',   // Tailwind orange-600
+        resource: '#79d3be',       // Tailwind purple-600
+        url: '#39b89a'             // Tailwind red-600
+    }[t] || '#6B7280'));
+
+    Plotly.newPlot('content-chart', [{
+        labels: ctLabels.map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+        values: ctValues,
+        type: 'pie',
+        marker: {colors: ctColors},
+        hole: 0.4,
+    }], {
+        title: 'Content Type Breakdown',
+    }, {responsive: true});
+
+    {% if oulad_student %}
+    // OULAD student chart
+    Plotly.newPlot('oulad-chart', [{
+        x: {{ oulad_student.weeks | tojson }},
+        y: {{ oulad_student.clicks | tojson }},
+        type: 'bar',
+        marker: {color: '#6B7280'},
+        name: 'Student {{ student_id }}'
+    }], {
+        title: 'OULAD Student {{ student_id }} — Weekly VLE Interactions',
+        xaxis: {title: 'Week'},
+        yaxis: {title: 'Interactions'},
+    }, {responsive: true});
+    {% endif %}
+</script>
+{% endif %}
+{% endblock %}

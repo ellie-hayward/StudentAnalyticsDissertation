@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Revise{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-900">Revision Hub</h1>
+        <p class="mt-1 text-gray-600">Module: {{ module_name }} ({{ presentation }})</p>
+    </div>
+    <div class="bg-white rounded-lg shadow px-5 py-3 text-right">
+        <p class="text-sm text-gray-500">Interactions Logged</p>
+        <p class="text-lg font-semibold text-gray-900" id="interaction-count">{{ total_interactions }}</p>
+    </div>
+</div>
+
+<div class="mt-8 grid grid-cols-3 gap-6">
+    <!-- Main content: grouped by content type -->
+    <div class="col-span-2 flex flex-col gap-6">
+        {% for type_key, items in grouped_resources %}
+        {% set ct = content_types.get(type_key, {"label": type_key, "icon": "file", "color": "gray", "action": "external"}) %}
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <button onclick="toggleSection('{{ type_key }}')"
+                    class="w-full p-6 flex justify-between items-center hover:bg-gray-50 text-left">
+                <div class="flex items-center gap-3">
+                    <span class="flex-shrink-0 w-10 h-10 bg-{{ ct.color }}-100 text-{{ ct.color }}-600 rounded-lg flex items-center justify-center">
+                        <i data-lucide="{{ ct.icon }}" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <p class="text-lg font-semibold text-gray-900">{{ ct.label }}</p>
+                        <p class="text-sm text-gray-500">{{ items | length }} item{{ 's' if items | length != 1 }}</p>
+                    </div>
+                </div>
+                <i data-lucide="chevron-down" class="w-5 h-5 text-gray-400 transition-transform" id="chevron-{{ type_key }}"></i>
+            </button>
+
+            <div id="section-{{ type_key }}" class="hidden border-t border-gray-100 p-6 space-y-3">
+                {% for r in items %}
+                {% if ct.action == 'internal' %}
+                <a href="/content?type={{ type_key }}&week={{ r.week }}"
+                   class="flex items-center gap-3 p-3 rounded-md hover:bg-gray-50 border border-gray-100 cursor-pointer"
+                   onclick="trackClick('{{ type_key }}', {{ r.week }})">
+                {% else %}
+                <div class="flex items-center gap-3 p-3 rounded-md hover:bg-gray-50 border border-gray-100 cursor-pointer"
+                     onclick="trackClick('{{ type_key }}', {{ r.week }})">
+                {% endif %}
+                    <span class="flex-shrink-0 w-8 h-8 bg-{{ ct.color }}-100 text-{{ ct.color }}-600 rounded-md flex items-center justify-center">
+                        <i data-lucide="{{ ct.icon }}" class="w-4 h-4"></i>
+                    </span>
+                    <div class="flex-1">
+                        <p class="text-sm font-medium text-gray-900">{{ r.title }}</p>
+                        <p class="text-xs text-gray-500">
+                            Week {{ r.week }}: {{ r.topic }}
+                            {% if r.duration %} &middot; {{ r.duration }}{% endif %}
+                        </p>
+                    </div>
+                    {% if ct.action == 'internal' %}
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-gray-400"></i>
+                    {% elif ct.action == 'external' %}
+                    <i data-lucide="external-link" class="w-4 h-4 text-gray-400"></i>
+                    {% endif %}
+                {% if ct.action == 'internal' %}
+                </a>
+                {% else %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Sidebar: progress summary -->
+    <div class="col-span-1 flex flex-col gap-6">
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">Your Progress</p>
+            <div class="mt-4 space-y-3">
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Total Interactions</span>
+                    <span class="font-semibold text-gray-900" id="sidebar-total">{{ total_interactions }}</span>
+                </div>
+                {% if user_stats and user_stats.content_types %}
+                {% for type_key, count in user_stats.content_types.items() %}
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">{{ content_types[type_key].label if type_key in content_types else type_key }}</span>
+                    <span class="font-semibold text-gray-900">{{ count }}</span>
+                </div>
+                {% endfor %}
+                {% endif %}
+                {% if user_stats and user_stats.avg_score > 0 %}
+                <div class="border-t border-gray-100 pt-3 flex justify-between text-sm">
+                    <span class="text-gray-600">Avg Quiz Score</span>
+                    <span class="font-semibold text-gray-900">{{ user_stats.avg_score }}%</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if user_stats %}
+        <div class="bg-white rounded-lg shadow p-6">
+            <p class="text-sm text-gray-500">Your Current Persona</p>
+            <p class="text-lg font-semibold text-gray-900 mt-1">{{ user_stats.persona }}</p>
+            <p class="mt-2 text-xs text-gray-500">Based on your interaction pattern compared to OULAD students</p>
+        </div>
+        {% else %}
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+            Start interacting with the resources to see your learning persona on the Dashboard.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Track content click
+    function trackClick(type, week) {
+        fetch('/api/track', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({type, week})
+        }).then(r => r.json()).then(data => {
+            document.getElementById('interaction-count').textContent = data.total;
+            document.getElementById('sidebar-total').textContent = data.total;
+        });
+    }
+
+    // Toggle sections
+    function toggleSection(key) {
+        const section = document.getElementById(`section-${key}`);
+        const chevron = document.getElementById(`chevron-${key}`);
+        section.classList.toggle('hidden');
+        chevron.style.transform = section.classList.contains('hidden') ? '' : 'rotate(180deg)';
+        lucide.createIcons();
+    }
+</script>
+{% endblock %}

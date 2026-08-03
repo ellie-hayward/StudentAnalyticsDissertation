@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Flask App{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <nav class="bg-white shadow">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="text-xl font-bold text-gray-900">Student Analytics</div>
+                <div class="flex items-center space-x-4">
+                    <a href="{{ url_for('dashboard') }}"
+                       class="px-3 py-2 rounded-md text-sm font-medium {% if request.endpoint == 'dashboard' %}bg-gray-900 text-white{% else %}text-gray-700 hover:bg-gray-200{% endif %}">
+                        Dashboard
+                    </a>
+                    <a href="{{ url_for('revise') }}"
+                       class="px-3 py-2 rounded-md text-sm font-medium {% if request.endpoint == 'revise' %}bg-gray-900 text-white{% else %}text-gray-700 hover:bg-gray-200{% endif %}">
+                        Revise
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        {% block content %}{% endblock %}
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>
